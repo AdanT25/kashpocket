@@ -121,7 +121,7 @@ input:focus, select:focus {
 .topbar-movil, .fab { display: none; }
 
 /* ---------- Dashboard ---------- */
-.grid-resumen { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 16px; margin-bottom: 24px; }
+.grid-resumen { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 16px; margin-bottom: 24px; }
 .resumen { display: flex; flex-direction: column; gap: 4px; }
 .resumen span { color: var(--muted); font-size: .95rem; }
 .resumen strong { font-size: 1.5rem; }

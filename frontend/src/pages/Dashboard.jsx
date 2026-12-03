@@ -58,7 +58,7 @@ export default function Dashboard() {
 
   return (
     <>
-      <h2 style={{ textTransform: 'capitalize' }}>Resumen de {mes}</h2>
+      <h2>Resumen de {mes}</h2>
 
       <div className="grid-resumen">
         <Tarjeta titulo="Saldo total" valor={resumen.saldo_total} />

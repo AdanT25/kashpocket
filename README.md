@@ -28,12 +28,29 @@ y ver un resumen visual con alertas tipo semáforo.
 | Backend | Node.js, Express, JWT, bcrypt |
 | Base de datos | MySQL (en Docker) |
 
+## Cómo funciona el sistema (qué se levanta)
+
+KashPocket tiene **tres partes que corren por separado**. Para usarlo deben estar las tres encendidas:
+
+| # | Parte | Dónde se ejecuta | Dirección |
+|---|---|---|---|
+| 1 | Base de datos MySQL | Contenedor Docker `kashpocket-db` | (interna, la usa el backend) |
+| 2 | Backend (API REST) | Carpeta `backend/` | http://localhost:3000 |
+| 3 | Frontend (la aplicación) | Carpeta `frontend/` | **http://localhost:5173** |
+
+> **La aplicación se usa en http://localhost:5173.**
+> El puerto 3000 es solo la API (`/api/...`) y muestra una vista sencilla de prueba;
+> no es la aplicación final.
+
+Se necesitan **tres terminales** (o dos, si MySQL ya está corriendo): una para el backend
+y otra para el frontend.
+
 ## Estructura del proyecto
 
 ```
 KashPocket/
 ├── backend/
-│   ├── public/              # Vista sencilla (HTML) servida por Express
+│   ├── public/              # Vista sencilla de prueba (HTML)
 │   ├── src/
 │   │   ├── config/db.js     # Conexión a MySQL
 │   │   ├── controllers/     # Lógica de cada módulo
@@ -62,33 +79,65 @@ KashPocket/
 └── README.md
 ```
 
+## Qué incluye el repositorio (y qué no)
+
+**Se entrega:** `backend/` (sin `node_modules` ni `.env`), `frontend/` (sin `node_modules`),
+`database/` con los scripts SQL, y este `README.md`.
+
+**No se entrega** (se genera en cada equipo):
+
+- `node_modules/` de backend y frontend → se crea con `npm install`.
+- `backend/.env` → se crea copiando `backend/.env.example` (contiene contraseñas y el secreto JWT).
+- Los datos de MySQL → se crean con los scripts de `database/`.
+
 ## Requisitos
 
 - Node.js 18 o superior
-- Docker (para MySQL)
+- Docker Desktop
 - Git
 
 ## Instalación y ejecución
 
-### 1. Base de datos
+### 1. Base de datos (MySQL en Docker)
 
-Con el contenedor `kashpocket-db` ya creado:
+**Si el contenedor `kashpocket-db` ya existe**, solo inícialo:
 
 ```bash
 docker start kashpocket-db
 ```
 
-Ejecuta los scripts de la carpeta `database/` para crear las tablas y cargar las
-categorías del sistema.
+**Si no existe** (primera vez en el equipo), créalo con la misma contraseña y puerto
+que pondrás en `backend/.env`:
 
-### 2. Backend
+```bash
+docker run --name kashpocket-db -e MYSQL_ROOT_PASSWORD=TU_CONTRASEÑA -e MYSQL_DATABASE=kashpocket -p 3306:3306 -d mysql:8
+```
+
+Espera unos segundos a que MySQL arranque y luego carga las tablas y categorías iniciales
+con los scripts de la carpeta `database/` (si hay varios, ejecútalos en orden):
+
+```bash
+docker cp database/NOMBRE_DEL_SCRIPT.sql kashpocket-db:/tmp/script.sql
+docker exec -it kashpocket-db mysql -u root -p kashpocket -e "source /tmp/script.sql"
+```
+
+Se pedirá la contraseña de root. Para comprobar que todo quedó bien:
+
+```bash
+docker exec -it kashpocket-db mysql -u root -p -e "SHOW TABLES FROM kashpocket;"
+```
+
+Deben aparecer las tablas `usuarios`, `cuentas`, `categorias`, `sobres` y `transacciones`.
+
+### 2. Backend (puerto 3000)
 
 ```bash
 cd backend
 npm install
 ```
 
-Copia `.env.example` a `.env` y completa los valores (conexión a MySQL y secreto del JWT):
+Crea el archivo `.env` a partir de la plantilla y completa los valores (conexión a MySQL
+y secreto del JWT; la contraseña debe coincidir con la del contenedor):
 
 ```bash
 copy .env.example .env      # Windows
@@ -101,12 +150,12 @@ Inicia el servidor:
 npm start
 ```
 
-La API queda en `http://localhost:3000`. Verifica que `http://localhost:3000/api/health`
-responda con `db: true`.
+Verifica que la API y la base de datos estén conectadas abriendo
+http://localhost:3000/api/health: debe responder `db: true`.
 
-### 3. Frontend
+### 3. Frontend (puerto 5173)
 
-En otra terminal:
+En **otra terminal**, con el backend ya encendido:
 
 ```bash
 cd frontend
@@ -114,16 +163,43 @@ npm install
 npm run dev
 ```
 
-Abre `http://localhost:5173`.
+Abre **http://localhost:5173** y crea una cuenta desde "Regístrate".
 
-## Usuario de demostración (solo para pruebas)
+El frontend envía las peticiones `/api` al backend mediante un proxy configurado en
+`frontend/vite.config.js`, por eso el backend debe estar corriendo en el puerto 3000.
+
+### 4. Crear el usuario administrador
+
+Los usuarios se registran como clientes. Para tener acceso al panel de administración,
+registra una cuenta desde la aplicación (por ejemplo `admin@kashpocket.com`) y conviértela
+en administrador:
+
+```bash
+docker exec -it kashpocket-db mysql -u root -p -e "UPDATE kashpocket.usuarios SET rol='admin' WHERE correo='admin@kashpocket.com';"
+```
+
+Cierra sesión y vuelve a entrar: aparecerá la opción **Admin** en el menú.
+
+Usuario de demostración usado durante el desarrollo (solo para pruebas):
 
 | Rol | Correo | Contraseña |
 |---|---|---|
 | Administrador | admin@kashpocket.com | hola1234 |
 
-Cualquier persona puede crear una cuenta de cliente desde la pantalla de registro.
-Estas credenciales son únicamente para la evaluación del proyecto.
+### Apagar todo
+
+- Frontend y backend: `Ctrl + C` en cada terminal.
+- Base de datos: `docker stop kashpocket-db`
+
+## Solución de problemas
+
+| Síntoma | Causa probable |
+|---|---|
+| `/api/health` responde `db: false` | El contenedor no está iniciado, o los datos de `backend/.env` no coinciden con los de MySQL |
+| El frontend muestra errores de red o 500 | El backend no está corriendo en el puerto 3000 |
+| "Port already in use" | Otro programa usa el puerto 3000, 5173 o 3306 |
+| Pantalla sin estilos o sin logo | Falta `npm install` en `frontend` o se abrió otro puerto distinto al 5173 |
+| No aparece la opción Admin | El usuario no tiene `rol = 'admin'`; ejecuta el paso 4 y vuelve a iniciar sesión |
 
 ## API
 
