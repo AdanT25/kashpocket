@@ -1,153 +1,148 @@
 # KashPocket
 
-Sistema web de gestión de finanzas personales y ahorro en sobres.
+Sistema web de gestión de finanzas personales y ahorro con el **método de sobres**.
+Permite registrar ingresos y gastos, organizar el dinero en sobres virtuales con meta
+y ver un resumen visual con alertas tipo semáforo.
 
 **Autor:** Braulio Adan Torres Enriquez (22490366)
 **Materia:** Programación Web
 
-## Descripción
-
-KashPocket permite registrar ingresos y gastos, administrar cuentas (billeteras) y separar el dinero en **sobres virtuales** con una meta de ahorro. Un gasto asociado a un sobre descuenta automáticamente su balance y el de la cuenta, y el sistema impide saldos negativos. El resumen muestra estadísticas del mes, un gráfico de gastos por categoría y alertas tipo semáforo.
-
 ## Funcionalidades
 
-- **Usuarios:** registro, inicio de sesión con JWT y datos privados por usuario.
-- **Cuentas:** crear, consultar, renombrar y eliminar. El saldo solo cambia con movimientos.
-- **Categorías:** predeterminadas del sistema más categorías propias de cada usuario.
-- **Sobres:** meta, fecha límite, color y estado (`Activo` / `Completado`). Pasa a `Completado` solo al alcanzar la meta.
-- **Movimientos:** CRUD de ingresos y gastos, con filtros y reversión automática de saldos al editar o borrar.
-- **Resumen (dashboard):** saldo total, ingresos, gastos y balance del mes, gráfico circular por categoría y progreso de sobres.
-- **Semáforo:** verde (uso menor a 70%), amarillo (70% a 89%) y rojo (90% o más) del presupuesto asignado a cada sobre.
-- **Administración:** estadísticas globales, suspender, reactivar y eliminar usuarios, y gestionar las categorías del sistema.
+- Registro e inicio de sesión con autenticación **JWT**; cada usuario solo ve su información.
+- **Cuentas** (billeteras virtuales): crear, consultar, editar y eliminar.
+- **Movimientos**: ingresos y gastos con categoría, cuenta y sobre opcional (CRUD completo).
+- **Sobres**: presupuestos y metas de ahorro con barra de progreso; se marcan *Completado* al llegar a su meta.
+- **Validaciones**: el sistema impide saldos negativos e inconsistencias en los registros.
+- **Resumen (Dashboard)**: saldo total, ingresos y gastos del mes, gráfica de dona por categoría,
+  últimos movimientos y **semáforo** (verde, ámbar, rojo) en cada sobre.
+- **Panel de administrador**: gestión de usuarios (suspender, reactivar, eliminar) y categorías del sistema.
+- Interfaz responsiva (sidebar en escritorio, barra inferior en celular) con animaciones de
+  contadores, barras de progreso y vibración al rechazar un gasto.
 
 ## Tecnologías
 
-- Node.js 18 o superior y Express 5
-- MySQL 8 (en Docker) con `mysql2`
-- `bcrypt` (contraseñas), `jsonwebtoken` (sesiones), `dotenv`, `cors`
-- Interfaz en HTML, CSS y JavaScript puro, servida por el mismo Express
+| Capa | Tecnología |
+|---|---|
+| Frontend | React, Vite, React Router, Axios, Recharts, lucide-react |
+| Backend | Node.js, Express, JWT, bcrypt |
+| Base de datos | MySQL (en Docker) |
 
-## Estructura
+## Estructura del proyecto
 
 ```
 KashPocket/
 ├── backend/
-│   ├── public/
-│   │   └── index.html          Interfaz web
+│   ├── public/              # Vista sencilla (HTML) servida por Express
 │   ├── src/
-│   │   ├── config/db.js        Conexión a MySQL
-│   │   ├── controllers/        Lógica de cada módulo
-│   │   ├── middlewares/auth.js Autenticación y rol de administrador
-│   │   ├── routes/             Rutas de la API
-│   │   └── app.js              Servidor
-│   ├── .env.example
+│   │   ├── config/db.js     # Conexión a MySQL
+│   │   ├── controllers/     # Lógica de cada módulo
+│   │   ├── middlewares/     # auth.js (verificación de JWT y roles)
+│   │   ├── routes/          # auth, cuentas, categorias, sobres,
+│   │   │                    # transacciones, dashboard, admin
+│   │   └── app.js           # Configuración de Express y rutas
+│   ├── .env.example         # Plantilla de variables de entorno
 │   └── package.json
-├── database/
-│   └── database.sql            Esquema y categorías iniciales
-├── docker-compose.yml          MySQL en Docker
+├── database/                # Scripts SQL (tablas y categorías iniciales)
+├── frontend/
+│   ├── public/              # logo.png, logo-icon.png, favicon.png
+│   ├── src/
+│   │   ├── components/      # AnimatedNumber, Barra, MovimientoModal
+│   │   ├── pages/           # Login, Registro, Dashboard, Cuentas,
+│   │   │                    # Sobres, Transacciones, Admin
+│   │   ├── api.js           # Cliente Axios con token JWT
+│   │   ├── AuthContext.jsx  # Estado de sesión
+│   │   ├── ProtectedRoute.jsx / AdminRoute.jsx
+│   │   ├── Layout.jsx       # Sidebar y modal de nuevo movimiento
+│   │   ├── utils.js         # Formato de dinero
+│   │   ├── App.jsx          # Rutas
+│   │   └── main.jsx
+│   ├── index.html
+│   └── vite.config.js       # Proxy /api -> http://localhost:3000
 └── README.md
 ```
 
 ## Requisitos
 
-- [Node.js](https://nodejs.org) 18 o superior
-- [Docker Desktop](https://www.docker.com/products/docker-desktop/) abierto y en ejecución
+- Node.js 18 o superior
+- Docker (para MySQL)
+- Git
 
-## Instalación
+## Instalación y ejecución
 
-Los comandos son para PowerShell, ejecutados desde la carpeta `KashPocket`.
+### 1. Base de datos
 
-**1. Levantar la base de datos**
+Con el contenedor `kashpocket-db` ya creado:
 
-```powershell
-docker compose up -d
+```bash
+docker start kashpocket-db
 ```
 
-La primera vez descarga MySQL y ejecuta `database/database.sql`, que crea las tablas y las categorías iniciales. Espera unos 20 segundos y verifica:
+Ejecuta los scripts de la carpeta `database/` para crear las tablas y cargar las
+categorías del sistema.
 
-```powershell
-docker exec -it kashpocket-db mysql -uroot -proot kashpocket -e "SHOW TABLES;"
-```
+### 2. Backend
 
-Deben aparecer `categorias`, `cuentas`, `sobres`, `transacciones` y `usuarios`.
-
-**2. Configurar el backend**
-
-```powershell
+```bash
 cd backend
-Copy-Item .env.example .env
 npm install
 ```
 
-Abre `.env` y cambia `JWT_SECRET` por una frase larga y propia.
+Copia `.env.example` a `.env` y completa los valores (conexión a MySQL y secreto del JWT):
 
-**3. Iniciar el servidor**
+```bash
+copy .env.example .env      # Windows
+# cp .env.example .env      # Linux / macOS
+```
 
-```powershell
+Inicia el servidor:
+
+```bash
 npm start
 ```
 
-(`npm run dev` lo reinicia solo al guardar cambios.) Debe mostrar `Servidor KashPocket en http://localhost:3000`.
+La API queda en `http://localhost:3000`. Verifica que `http://localhost:3000/api/health`
+responda con `db: true`.
 
-**4. Usar la aplicación**
+### 3. Frontend
 
-Abre <http://localhost:3000>, crea una cuenta y entra. Para comprobar que la API y la base de datos están conectadas: <http://localhost:3000/api/health>.
+En otra terminal:
 
-## Crear un administrador
-
-Los registros siempre nacen como `cliente`. Regístrate desde la aplicación y promueve ese correo:
-
-```powershell
-docker exec -it kashpocket-db mysql -uroot -proot kashpocket -e "UPDATE usuarios SET rol = 'admin' WHERE correo = 'tu@correo.com';"
+```bash
+cd frontend
+npm install
+npm run dev
 ```
 
-Al volver a iniciar sesión aparece la pestaña **Administración**.
+Abre `http://localhost:5173`.
 
-## Reglas de negocio
+## Usuario de demostración (solo para pruebas)
 
-- Un **ingreso** suma a la cuenta; un **gasto** resta. Si el movimiento tiene sobre, el sobre sube o baja igual.
-- Si una cuenta o un sobre quedara en negativo, el movimiento se rechaza (HTTP 409). Todo se aplica dentro de una transacción SQL: se completa entero o no se aplica nada.
-- La categoría debe coincidir con el tipo del movimiento (ingreso o gasto).
-- Editar o borrar un movimiento revierte su efecto anterior en cuentas y sobres.
-- Un sobre es `Completado` cuando `balance_actual >= monto_objetivo`; si el balance baja de la meta, vuelve a `Activo`.
-- **Semáforo:** uso = gastado ÷ (balance actual + gastado). Verde por debajo de 70%, amarillo de 70% a 89%, rojo desde 90%.
-- Un usuario suspendido pierde el acceso de inmediato, aunque conserve un token vigente.
-- Cada usuario solo accede a sus propios datos.
+| Rol | Correo | Contraseña |
+|---|---|---|
+| Administrador | admin@kashpocket.com | hola1234 |
 
-## Base de datos
-
-| Tabla | Contenido |
-|---|---|
-| `usuarios` | Datos de acceso, rol (`cliente` / `admin`), moneda y estado activo |
-| `cuentas` | Billeteras del usuario con su saldo |
-| `categorias` | Del sistema (`id_usuario` nulo) y propias de cada usuario |
-| `sobres` | Meta, balance, fecha límite, estado y color |
-| `transacciones` | Ingresos y gastos, ligados a cuenta, categoría y sobre opcional |
+Cualquier persona puede crear una cuenta de cliente desde la pantalla de registro.
+Estas credenciales son únicamente para la evaluación del proyecto.
 
 ## API
 
-Todas las rutas, salvo registro, login y health, requieren el encabezado `Authorization: Bearer <token>`.
+Todas las rutas llevan el prefijo `/api` y, salvo `auth`, requieren el encabezado
+`Authorization: Bearer <token>`.
 
-| Módulo | Método y ruta |
+| Módulo | Rutas |
 |---|---|
-| Estado | `GET /api/health` |
-| Autenticación | `POST /api/auth/register`, `POST /api/auth/login`, `GET /api/auth/me` |
-| Cuentas | `GET /api/cuentas`, `POST /api/cuentas`, `PUT /api/cuentas/:id`, `DELETE /api/cuentas/:id` |
-| Categorías | `GET /api/categorias`, `POST /api/categorias`, `PUT /api/categorias/:id`, `DELETE /api/categorias/:id` |
-| Sobres | `GET /api/sobres`, `GET /api/sobres/:id`, `POST /api/sobres`, `PUT /api/sobres/:id`, `DELETE /api/sobres/:id` |
-| Transacciones | `GET /api/transacciones` (filtros: `tipo`, `id_cuenta`, `id_categoria`, `id_sobre`, `desde`, `hasta`), `POST`, `PUT /:id`, `DELETE /:id` |
-| Resumen | `GET /api/dashboard?mes=AAAA-MM` (sin `mes`, usa el actual) |
-| Administración | `GET /api/admin/estadisticas`, `GET /api/admin/usuarios`, `PATCH /api/admin/usuarios/:id/estado`, `DELETE /api/admin/usuarios/:id`, `GET/POST /api/admin/categorias`, `PUT/DELETE /api/admin/categorias/:id` |
+| Autenticación | `POST /auth/register`, `POST /auth/login`, `GET /auth/me` |
+| Cuentas | `GET /cuentas`, `POST /cuentas`, `PUT /cuentas/:id`, `DELETE /cuentas/:id` |
+| Categorías | `GET /categorias`, `POST /categorias`, `PUT /categorias/:id`, `DELETE /categorias/:id` |
+| Sobres | `GET /sobres`, `GET /sobres/:id`, `POST /sobres`, `PUT /sobres/:id`, `DELETE /sobres/:id` |
+| Transacciones | `GET /transacciones`, `POST /transacciones`, `PUT /transacciones/:id`, `DELETE /transacciones/:id` |
+| Dashboard | `GET /dashboard` |
+| Administración | `GET /admin/estadisticas`, `GET /admin/usuarios`, `PATCH /admin/usuarios/:id/estado`, `DELETE /admin/usuarios/:id`, CRUD de `/admin/categorias` |
 
-Ejemplo (PowerShell):
+## Seguridad
 
-```powershell
-$r = Invoke-RestMethod -Method Post -Uri http://localhost:3000/api/auth/login -ContentType 'application/json' -Body '{"correo":"tu@correo.com","password":"tu_contraseña"}'
-Invoke-RestMethod -Uri http://localhost:3000/api/dashboard -Headers @{ Authorization = "Bearer $($r.token)" }
-```
-
-## Notas
-
-- Las credenciales de `docker-compose.yml` y `.env.example` son solo para desarrollo local.
-- MySQL se expone en el puerto **3308** para no chocar con otros contenedores MySQL en el 3306 o 3307.
-- Para reiniciar la base de datos desde cero (borra todos los datos): `docker compose down -v` y luego `docker compose up -d`.
+- Las contraseñas se almacenan cifradas con hash; nunca en texto plano.
+- El archivo `.env` no se sube al repositorio; usa `.env.example` como guía.
+- Las rutas de administración validan el rol en el backend, no solo en la interfaz.
+- Un administrador no puede suspender su propia cuenta.
